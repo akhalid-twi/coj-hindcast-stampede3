@@ -51,9 +51,9 @@ env:
 
 slurm:
   job_name: "COJ-HC14"                       # distinct from LWI-HC / LWI jobs
-  project: "TG-EES240139"                  # [confirm the allocation to charge for COJ]
+  project: "TG-EES260184"                  # [confirm the allocation to charge for COJ]
   partition: "spr"                         # 48 cores, 48 h max
-  time: "48:00:00"                         # windows are 31-38 simulated days; COJ ~0.5-0.7 h per simulated day on Bridges-2
+  time: "24:00:00"                         # windows are 31-38 simulated days; COJ ~0.5-0.7 h per simulated day on Bridges-2
   nodes: 1
   mem_mb: "none"
   node_mode: "exclusive"
