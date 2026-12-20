@@ -1,0 +1,4 @@
+*.log
+*.bak
+_prep_log.txt
+__pycache__/

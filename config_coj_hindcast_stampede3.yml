@@ -1,0 +1,95 @@
+# =============================================================================
+# Run Configuration -- COJ Spring 2020 hindcast on TACC Stampede3
+# =============================================================================
+# Separate from the LWI runs: own code copy, model, forcing, CSV, simulation and log folders, and job name.
+# Derived from the LWI config_hindcast_stampede3.yml on 2026-12-04.
+#_ author:  Arslaan Khalid
+# =============================================================================
+
+scenario:
+  id: "coj_hindcast"                                    # outputs go to outputs/coj_hindcast/
+  storm_type: "tropical"                                # routes to setup_ras2d_to_run_v1.py
+  base_model_type: "with_infiltration"
+  run_type: "regular"
+  model_prefix: "COJCOMPOUNDCOMPUTET"                   # COJ production model (Linux_files/Infiltration_Chi<n>)
+  model_epsg: "6438"                                    # NAD83(2011) / Florida East (ftUS)
+  stage_bc_name: "Ocean"                                # COJ stage boundary line (LWI uses DS_STAGE)
+  constant_infiltration: "Chi3"                         # SM3 (user, 2026-12-08); model folder Infiltration_Chi3 (p01/g19)
+
+  production_csv: "hindcast_coj_stampede3.csv"          # 3 overlapping windows of Storm_2020-Spring
+  hecras_run_cores: "single"                            # HEC-RAS 6.6 multi-core not reproducible on COJ (reported to HEC 2025); single core as in earlier COJ runs
+  run_SLR: false
+  SLR_value: 0.0
+  IC_point_fpath: "None"
+  IC_cell_fpath:  "None"
+
+rasio:
+  extract_max: true
+  run_qc: true
+  extract_hdf_summary: true
+  extract_endmc_ts: true
+  upload_on_S3: false
+  keep_hdf_groups:
+    - "Geometry"
+    - "Plan Data"
+    - "Results"
+  hdf_out_variables:
+    - "Cell Cumulative Precipitation Depth"
+    - "Cell Flow Balance"
+    - "Cell Infiltration Rate"
+    - "Cell Percolation Rate"
+    - "Cell Precipitation Rate"
+    - "Cell Soil Moisture Deficit"
+    - "Cell Velocity"
+    - "Cell Volume"
+    - "Face Flow"
+    - "Face Cumulative Volume"
+    - "Face Water Surface"
+
+env:
+  conda_sh: "/work2/12010/akhalid_twi/stampede3/miniforge3/etc/profile.d/conda.sh"   # same envs as LWI (hydro, hecras66v2, hecras, s3env); read-only use
+
+slurm:
+  job_name: "COJ-HC"                       # distinct from LWI-HC / LWI jobs
+  project: "TG-EES260184"                  # [confirm the allocation to charge for COJ]
+  partition: "skx"                         # 48 cores, 48 h max
+  time: "48:00:00"                         # windows are 31-38 simulated days; COJ ~0.5-0.7 h per simulated day on Bridges-2
+  nodes: 1
+  mem_mb: "none"
+  node_mode: "exclusive"
+  cpus_per_task: 1                         # single-core HEC-RAS
+  concurrent_storms: 16                    # all 16 runs at once on one skx node (48 cores)
+  storms_per_task: 16
+  csv_rows: "0-15"                       # 16 runs: Spring W1-W3, Irma, Ian, Nicole + 10 requested events -> 1 array task / skx node
+  max_array: 60
+  su_per_node_hour: 1
+  output:
+    base_dir: "/scratch/12010/akhalid_twi/COJ/02_simulations/_logs"
+    stdout_subdir: "stdout"
+    filename_pattern: "output_%a.out"
+  metadata:
+    user: "arslaan"
+
+logging:
+  level: INFO
+  to_file: true
+  log_dir: "../run_logs"
+  format: "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+
+paths:
+  base_path: "/work2/12010/akhalid_twi/stampede3/COJ/coj-ras2d-production"
+  scripts:
+    root: "/work2/12010/akhalid_twi/stampede3/COJ/coj-ras2d-production/03_scripts"
+    utilities: "/work2/12010/akhalid_twi/stampede3/COJ/coj-ras2d-production/03_scripts/utilities"
+    preprocessing: "/work2/12010/akhalid_twi/stampede3/COJ/coj-ras2d-production/03_scripts/preprocessing"
+  simulations:
+    root: "/scratch/12010/akhalid_twi/COJ/02_simulations"
+    scenarios_dir: "/scratch/12010/akhalid_twi/COJ/02_simulations/scenarios"
+    config_dir: "/scratch/12010/akhalid_twi/COJ/02_simulations/_config"            # hindcast_coj_stampede3.csv lives here
+    ic_dir: "/work2/12010/akhalid_twi/stampede3/COJ/coj-ras2d-production/01_inputs/mesh_inputs/initial_conditions"
+  forcings:
+    wind_nc: " "
+
+cloud:
+  s3_profile_name: ""   # not used (upload_on_S3 is false)
+  s3_address: ""
