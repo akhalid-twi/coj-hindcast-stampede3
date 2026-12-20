@@ -1,0 +1,312 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  .hv-wrap { display: grid; gap: var(--cds-gap-lg); }
+  .hv-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+  .hv-sub { color: var(--color-fg-muted); margin: 0; max-width: 70ch; }
+  .hv-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); }
+  .hv-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+  .hv-card h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-sm); text-wrap: balance; }
+  .hv-tile .hv-label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .hv-tile .hv-num { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 28px; font-variant-numeric: tabular-nums; }
+  .hv-tile .hv-unit { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .hv-controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: end; }
+  .hv-controls label { display: grid; gap: 4px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .hv-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--cds-gap-md); }
+  .hv-chart { position: relative; min-height: 300px; }
+  .hv-chart svg { display: block; width: 100%; height: auto; }
+  .hv-chart .tick text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+  .hv-chart .domain, .hv-chart .tick line { stroke: var(--cds-chart-axis); }
+  .hv-chart .hv-grid line { stroke: var(--cds-chart-grid); }
+  .hv-chart .hv-grid .domain { display: none; }
+  .hv-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 8px; font-size: var(--cds-font-size-caption); color: var(--color-fg); white-space: nowrap; }
+  .hv-legend { display: flex; gap: var(--cds-gap-md); flex-wrap: wrap; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-sm); }
+  .hv-legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 2px; }
+  .hv-scroll { overflow-x: auto; }
+  table.hv-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .hv-table th, .hv-table td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .hv-table th.hv-left, .hv-table td.hv-left { text-align: left; }
+  .hv-table th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+  .hv-table th[data-sort] { cursor: pointer; }
+  .hv-table tr.hv-sel td { background: color-mix(in srgb, var(--color-fg) 6%, transparent); }
+  .hv-table tbody tr.hv-click { cursor: pointer; }
+  .hv-pill { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; border: 1px solid var(--color-border-line); }
+  .hv-pill.ok { color: var(--color-ok); } .hv-pill.warn { color: var(--color-warn); }
+  .hv-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: var(--cds-gap-sm) 0 0; }
+  details.hv-card summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+</style>
+
+<div class="hv-wrap">
+  <header>
+    <h1 class="hv-title" id="title">COJ hindcast validation</h1>
+    <p class="hv-sub">HEC-RAS 2D compound model of the lower St. Johns River, Jacksonville. Modeled against observed water surface elevation at NOAA and USGS gauges for the historical events run on Stampede3 in December 2026.
+      Across <b data-draw="k-n" data-source="summary">—</b> gauge-events the median peak error is <b data-draw="k-peak" data-source="summary">—</b> ft and the median hourly RMSE <b data-draw="k-rmse" data-source="summary">—</b> ft.</p>
+  </header>
+
+  <section class="hv-tiles">
+    <div class="hv-card hv-tile" id="tile-events" data-embeddable><div class="hv-label">Events</div><div class="hv-num dash-skeleton" data-draw="t-events" data-source="n_events">—</div><div class="hv-unit">hindcast runs with results</div></div>
+    <div class="hv-card hv-tile" id="tile-pairs" data-embeddable><div class="hv-label">Gauge-events compared</div><div class="hv-num dash-skeleton" data-draw="t-pairs" data-source="summary">—</div><div class="hv-unit">with at least 48 paired hours</div></div>
+    <div class="hv-card hv-tile" id="tile-peak" data-embeddable><div class="hv-label">Median peak error</div><div class="hv-num dash-skeleton" data-draw="t-peak" data-source="summary">—</div><div class="hv-unit">ft, model minus observed</div></div>
+    <div class="hv-card hv-tile" id="tile-lag" data-embeddable><div class="hv-label">Median peak timing</div><div class="hv-num dash-skeleton" data-draw="t-lag" data-source="summary">—</div><div class="hv-unit">hours, positive is model late</div></div>
+    <div class="hv-card hv-tile" id="tile-rmse" data-embeddable><div class="hv-label">Median RMSE</div><div class="hv-num dash-skeleton" data-draw="t-rmse" data-source="summary">—</div><div class="hv-unit">ft, hourly</div></div>
+    <div class="hv-card hv-tile" id="tile-nse" data-embeddable><div class="hv-label">Median NSE</div><div class="hv-num dash-skeleton" data-draw="t-nse" data-source="summary">—</div><div class="hv-unit">Nash-Sutcliffe efficiency</div></div>
+  </section>
+
+  <section class="hv-card" id="hydrograph" data-embeddable>
+    <div class="hv-controls">
+      <label>Event <select class="dash-select" data-draw="sel-event" aria-label="Event" data-source="metrics"></select></label>
+      <label>Gauge <select class="dash-select" data-draw="sel-gauge" aria-label="Gauge" data-source="metrics"></select></label>
+    </div>
+    <h2 style="margin-top: var(--cds-gap-md)">Observed and modeled water level</h2>
+    <div class="hv-legend"><span><i style="background: var(--cds-chart-muted)"></i>Observed</span><span><i data-draw="leg-mod"></i>Model</span></div>
+    <div class="hv-chart dash-skeleton" data-draw="ts" data-source="hourly metrics"></div>
+    <p class="hv-note" data-draw="ts-note" data-source="metrics">—</p>
+  </section>
+
+  <section class="hv-card" id="event-table">
+    <h2>Gauges in this event</h2>
+    <p class="hv-note" style="margin: 0 0 var(--cds-gap-sm)">Click a column to sort and a row to plot it. Levels in ft NAVD88; timing in hours, positive when the model peaks late. Gauges on an unknown datum are compared after removing the mean offset, shown in the last column.</p>
+    <div class="hv-scroll">
+      <table class="hv-table" data-source="metrics" data-row-key="event,gauge">
+        <thead><tr>
+          <th class="hv-left" data-field="gauge" data-sort="gauge">Gauge</th><th class="hv-left" data-field="name" data-sort="name">Name</th>
+          <th data-field="status" data-sort="status">Status</th><th data-field="n_h" data-sort="n_h">Hours</th>
+          <th data-field="obs_peak" data-sort="obs_peak">Obs peak</th><th data-field="mod_peak" data-sort="mod_peak">Model peak</th>
+          <th data-field="peak_err" data-sort="peak_err">Peak error</th><th data-field="peak_lag_h" data-sort="peak_lag_h">Timing</th>
+          <th data-field="bias" data-sort="bias">Bias</th><th data-field="rmse" data-sort="rmse">RMSE</th><th data-field="nse" data-sort="nse">NSE</th>
+          <th data-field="r" data-sort="r">r</th><th data-field="offset_ft" data-sort="offset_ft">Offset</th>
+        </tr></thead>
+        <tbody data-draw="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="hv-two">
+    <section class="hv-card" id="peaks" data-embeddable>
+      <h2>Observed and modeled peaks, every gauge-event</h2>
+      <div class="hv-legend" data-draw="leg-agency"></div>
+      <div class="hv-chart dash-skeleton" data-draw="scatter" data-source="metrics"></div>
+    </section>
+    <section class="hv-card" id="map" data-embeddable>
+      <h2>Gauges, colored by median peak error</h2>
+      <div class="hv-chart dash-skeleton" data-draw="map" data-source="by_gauge gauges"></div>
+      <p class="hv-note">Plan view in longitude and latitude; the St. Johns runs south to north through Jacksonville. Blue is model low, red is model high. Small grey points have no paired record.</p>
+    </section>
+  </div>
+
+  <section class="hv-card" id="by-event">
+    <h2>Summary by event</h2>
+    <div class="hv-scroll">
+      <table class="hv-table" data-source="by_event" data-row-key="event">
+        <thead><tr><th class="hv-left" data-field="event">Event</th><th class="hv-left" data-field="kind">Type</th><th data-field="n">Gauges</th>
+          <th data-field="peak_err">Median peak error</th><th data-field="peak_lag_h">Median timing</th><th data-field="bias">Median bias</th>
+          <th data-field="rmse">Median RMSE</th><th data-field="nse">Median NSE</th><th data-field="r">Median r</th></tr></thead>
+        <tbody data-draw="tbody-event"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="hv-card" id="by-gauge">
+    <h2>Summary by gauge</h2>
+    <div class="hv-scroll">
+      <table class="hv-table" data-source="by_gauge" data-row-key="gauge">
+        <thead><tr><th class="hv-left" data-field="gauge">Gauge</th><th class="hv-left" data-field="name">Name</th><th data-field="n">Events</th>
+          <th data-field="peak_err">Median peak error</th><th data-field="peak_lag_h">Median timing</th><th data-field="bias">Median bias</th>
+          <th data-field="rmse">Median RMSE</th><th data-field="nse">Median NSE</th><th data-field="r">Median r</th></tr></thead>
+        <tbody data-draw="tbody-gauge"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="hv-card" id="method">
+    <summary>How the comparison was made</summary>
+    <p class="hv-note">Model water levels come from the HEC-RAS reference points stored in each run (17 USGS, NOAA and SJRWMD locations) and, for other gauges inside the mesh, from the lowest-bed cell within 300 ft of the gauge. Both series are averaged to hourly values. The first 48 hours of each run are dropped as spin-up, and a gauge-event needs at least 48 paired hours and a wet model cell. NOAA stations are read from CO-OPS on NAVD88. USGS river gauges use gage height plus the published site datum, converted from NGVD29 with VDatum where needed. USGS tidal gauges publish gage height on an unlisted datum, so those are compared after removing the mean model-minus-observed offset, reported in the Offset column. Bias is model minus observed. SJRWMD gauges have no public record and are left out.</p>
+  </details>
+</div>
+
+<script>
+  window.hv = { event: null, gauge: null, sort: { key: 'peak_err_abs', dir: -1 } };
+  window.hvNum = (v, d = 2) => (v == null || Number.isNaN(+v)) ? '—' : (+v).toFixed(d);
+  window.hvSigned = (v, d = 2) => (v == null || Number.isNaN(+v)) ? '—' : ((+v) > 0 ? '+' : '') + (+v).toFixed(d);
+  const median = (a) => { const s = a.filter((x) => x != null && Number.isFinite(+x)).map(Number).sort((p, q) => p - q); if (!s.length) return null; const h = Math.floor(s.length / 2); return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+
+  dash.calc('n_events', { inputs: ['metrics'], title: 'Events with results', description: 'Distinct hindcast runs in the metrics file',
+    fn: (metrics) => new Set(metrics.map((r) => r.event)).size });
+  dash.calc('summary', { inputs: ['metrics'], title: 'Overall medians', description: 'Medians over every gauge-event with status ok',
+    fn: (metrics) => { const ok = metrics.filter((r) => r.status === 'ok');
+      return { data: { n: ok.length, peak_err: median(ok.map((r) => r.peak_err)), peak_lag_h: median(ok.map((r) => r.peak_lag_h)),
+        rmse: median(ok.map((r) => r.rmse)), nse: median(ok.map((r) => r.nse)), bias: median(ok.map((r) => r.bias)) } }; } });
+  dash.calc('by_event', { inputs: ['metrics'], title: 'Medians by event', description: 'Median metrics over the ok gauges of each event',
+    fn: (metrics) => { const ev = {}; metrics.filter((r) => r.status === 'ok').forEach((r) => (ev[r.event] = ev[r.event] || []).push(r));
+      return Object.keys(ev).sort().map((e) => { const g = ev[e]; const m = (k) => median(g.map((r) => r[k]));
+        return { event: e, kind: g[0].kind, n: g.length, peak_err: m('peak_err'), peak_lag_h: m('peak_lag_h'), bias: m('bias'), rmse: m('rmse'), nse: m('nse'), r: m('r') }; }); } });
+  dash.calc('by_gauge', { inputs: ['metrics'], title: 'Medians by gauge', description: 'Median metrics over the events of each gauge',
+    fn: (metrics) => { const gg = {}; metrics.filter((r) => r.status === 'ok').forEach((r) => (gg[r.gauge] = gg[r.gauge] || []).push(r));
+      return Object.keys(gg).sort().map((k) => { const g = gg[k]; const m = (x) => median(g.map((r) => r[x]));
+        return { gauge: k, name: g[0].name || '', agency: g[0].agency, lon: g[0].lon, lat: g[0].lat, n: g.length, peak_err: m('peak_err'), peak_lag_h: m('peak_lag_h'), bias: m('bias'), rmse: m('rmse'), nse: m('nse'), r: m('r') }; }); } });
+</script>
+
+<script>
+  const HV = window.hv, num = window.hvNum, signed = window.hvSigned;
+  const S = (id) => dash.data(id);
+  window.hvPick = (m) => {  // keep the selection valid for the loaded data
+    const ok = m.data.filter((r) => r.status === 'ok');
+    if (!ok.length) return;
+    if (!ok.some((r) => r.event === HV.event)) { const byN = {}; ok.forEach((r) => (byN[r.event] = (byN[r.event] || 0) + 1)); HV.event = Object.keys(byN).sort((a, b) => byN[b] - byN[a])[0]; }
+    const g = ok.filter((r) => r.event === HV.event);
+    if (!g.some((r) => r.gauge === HV.gauge)) HV.gauge = (g.find((r) => r.gauge === 'NOAA_8720218') || g.find((r) => r.gauge === 'NOAA_8720226') || g.slice().sort((a, b) => b.obs_peak - a.obs_peak)[0]).gauge;
+  };
+  const pick = window.hvPick;
+  window.hvRedraw = () => ['sel-event', 'sel-gauge', 'ts', 'ts-note', 'tbody', 'scatter'].forEach((n) => dash.draw(n));
+
+  dash.draw('t-events', (el) => { const d = S('n_events'); el.textContent = d.status === 'ok' ? String(d.data) : '—'; if (d.status !== 'loading') el.classList.remove('dash-skeleton'); });
+  const tile = (name, key, f) => dash.draw(name, (el) => { const d = S('summary'); el.textContent = d.status === 'ok' && d.data ? f(d.data[key]) : '—'; if (d.status !== 'loading') el.classList.remove('dash-skeleton'); });
+  tile('t-pairs', 'n', (v) => v == null ? '—' : String(v)); tile('t-peak', 'peak_err', (v) => signed(v)); tile('t-lag', 'peak_lag_h', (v) => signed(v, 0));
+  tile('t-rmse', 'rmse', (v) => num(v)); tile('t-nse', 'nse', (v) => num(v));
+  tile('k-n', 'n', (v) => v == null ? '—' : String(v)); tile('k-peak', 'peak_err', (v) => signed(v)); tile('k-rmse', 'rmse', (v) => num(v));
+  dash.draw('leg-mod', (el) => { el.style.background = dash.colors[0]; });
+
+  dash.draw('sel-event', (sel) => {
+    const m = S('metrics'); if (m.status !== 'ok') return; pick(m);
+    const evs = [...new Set(m.data.filter((r) => r.status === 'ok').map((r) => r.event))].sort();
+    sel.replaceChildren(...evs.map((e) => new Option(e, e)));
+    sel.value = HV.event;
+    sel.onchange = () => { HV.event = sel.value; HV.gauge = null; window.hvRedraw(); };
+  });
+  dash.draw('sel-gauge', (sel) => {
+    const m = S('metrics'); if (m.status !== 'ok') return; pick(m);
+    const g = m.data.filter((r) => r.status === 'ok' && r.event === HV.event).sort((a, b) => a.gauge.localeCompare(b.gauge));
+    sel.replaceChildren(...g.map((r) => new Option(r.gauge + (r.name ? ' · ' + r.name : ''), r.gauge)));
+    sel.value = HV.gauge;
+    sel.onchange = () => { HV.gauge = sel.value; window.hvRedraw(); };
+  });
+  dash.draw('ts-note', (el) => {
+    const m = S('metrics'); if (m.status !== 'ok') { el.textContent = '—'; return; } pick(m);
+    const r = m.data.find((x) => x.event === HV.event && x.gauge === HV.gauge);
+    if (!r) { el.textContent = '—'; return; }
+    el.textContent = `${r.gauge}${r.name ? ' (' + r.name + ')' : ''}: observed peak ${num(r.obs_peak)} ft, model ${num(r.mod_peak)} ft, peak error ${signed(r.peak_err)} ft, timing ${signed(r.peak_lag_h, 0)} h, RMSE ${num(r.rmse)} ft, NSE ${num(r.nse)}, ${r.n_h} paired hours.` +
+      (r.datum && r.datum !== 'NAVD88' ? ` Gauge datum unknown: observed shifted by ${signed(r.offset_ft)} ft to the model mean.` : '') + ` Observations: ${r.obs_source || ''}.`;
+  });
+
+  const fmtT = d3.utcFormat('%d %b %Y %H:%M');
+  dash.draw('ts', {
+    mount: (el) => { el.replaceChildren(); const svg = d3.select(el).append('svg').attr('role', 'img'); const tip = d3.select(el).append('div').attr('class', 'hv-tip').style('display', 'none'); return { svg, tip }; },
+    update: (el, made) => {
+      const h = S('hourly'), m = S('metrics'); const { svg, tip } = made;
+      svg.selectAll('*').remove();
+      if (h.status === 'loading' || m.status === 'loading') return;
+      el.classList.remove('dash-skeleton');
+      if (h.status !== 'ok' || m.status !== 'ok') { svg.attr('viewBox', '0 0 400 40').append('text').attr('x', 10).attr('y', 20).attr('fill', 'currentColor').text(h.status === 'error' || m.status === 'error' ? 'Hourly data failed to load' : ''); return; }
+      pick(m);
+      const rows = h.data.filter((r) => r.event === HV.event && r.gauge === HV.gauge).map((r) => ({ t: new Date(r.t), obs: +r.obs, mod: +r.mod })).sort((a, b) => a.t - b.t);
+      const W = el.clientWidth || 600, H = 320, M = { t: 10, r: 16, b: 34, l: 48 };
+      svg.attr('viewBox', `0 0 ${W} ${H}`).attr('aria-label', `Observed and modeled water level at ${HV.gauge} for ${HV.event}`);
+      if (!rows.length) { svg.append('text').attr('x', 10).attr('y', 20).attr('fill', 'currentColor').text('No paired hours for this gauge and event'); return; }
+      const x = d3.scaleUtc().domain(d3.extent(rows, (d) => d.t)).range([M.l, W - M.r]);
+      const yext = d3.extent(rows.flatMap((d) => [d.obs, d.mod])); const pad = (yext[1] - yext[0]) * 0.08 || 0.5;
+      const y = d3.scaleLinear().domain([yext[0] - pad, yext[1] + pad]).nice().range([H - M.b, M.t]);
+      svg.append('g').attr('class', 'hv-grid').attr('transform', `translate(${M.l},0)`).call(d3.axisLeft(y).ticks(6).tickSize(-(W - M.l - M.r)).tickFormat(''));
+      svg.append('g').attr('transform', `translate(0,${H - M.b})`).call(d3.axisBottom(x).ticks(Math.max(3, Math.floor(W / 110))).tickFormat(d3.utcFormat('%d %b')));
+      svg.append('g').attr('transform', `translate(${M.l},0)`).call(d3.axisLeft(y).ticks(6));
+      svg.append('text').attr('transform', 'rotate(-90)').attr('x', -H / 2).attr('y', 12).attr('text-anchor', 'middle').attr('fill', 'var(--cds-text-secondary)').style('font-size', 'var(--cds-font-size-caption)').text('ft NAVD88');
+      const line = (k) => d3.line().defined((d) => Number.isFinite(d[k])).x((d) => x(d.t)).y((d) => y(d[k]));
+      svg.append('path').datum(rows).attr('fill', 'none').attr('stroke', 'var(--cds-chart-muted)').attr('stroke-width', 2).attr('d', line('obs'));
+      svg.append('path').datum(rows).attr('fill', 'none').style('stroke', dash.colors[0]).attr('stroke-width', 2).attr('d', line('mod'));
+      const po = rows.reduce((a, b) => (b.obs > a.obs ? b : a)), pm = rows.reduce((a, b) => (b.mod > a.mod ? b : a));
+      svg.append('circle').attr('cx', x(po.t)).attr('cy', y(po.obs)).attr('r', 4).attr('fill', 'var(--cds-chart-muted)');
+      svg.append('circle').attr('cx', x(pm.t)).attr('cy', y(pm.mod)).attr('r', 4).style('fill', dash.colors[0]);
+      const guide = svg.append('line').attr('y1', M.t).attr('y2', H - M.b).attr('stroke', 'var(--cds-chart-reference)').style('display', 'none');
+      const bis = d3.bisector((d) => d.t).center;
+      svg.append('rect').attr('x', M.l).attr('y', M.t).attr('width', W - M.l - M.r).attr('height', H - M.t - M.b).attr('fill', 'transparent')
+        .on('pointermove', (ev) => { const [px] = d3.pointer(ev); const d = rows[bis(rows, x.invert(px))]; if (!d) return;
+          guide.attr('x1', x(d.t)).attr('x2', x(d.t)).style('display', null);
+          tip.style('display', null).selectAll('*').remove(); tip.append('div').text(fmtT(d.t));
+          tip.append('div').text(`Observed ${num(d.obs)} ft`); tip.append('div').text(`Model ${num(d.mod)} ft`);
+          const rect = el.getBoundingClientRect(); const left = Math.min(ev.clientX - rect.left + 12, rect.width - 150);
+          tip.style('left', left + 'px').style('top', (ev.clientY - rect.top - 10) + 'px'); })
+        .on('pointerleave', () => { guide.style('display', 'none'); tip.style('display', 'none'); });
+    },
+    unmount: (el) => { el.replaceChildren(); }
+  });
+</script>
+
+<script>
+  const HV = window.hv, num = window.hvNum, signed = window.hvSigned, pick = window.hvPick;
+  const S = (id) => dash.data(id);
+  const pill = (st) => { const s = document.createElement('span'); s.className = 'hv-pill ' + (st === 'ok' ? 'ok' : st === 'no_obs' ? '' : 'warn'); s.textContent = st === 'ok' ? 'ok' : st === 'no_obs' ? 'no record' : st; return s; };
+  const td = (tr, text, left) => { const c = document.createElement('td'); if (left) c.className = 'hv-left'; if (text instanceof Node) c.appendChild(text); else c.textContent = text; tr.appendChild(c); return c; };
+
+  dash.draw('tbody', (tb) => {
+    const m = S('metrics'); tb.replaceChildren(); if (m.status !== 'ok') return; pick(m);
+    const table = tb.closest('table');
+    table.querySelectorAll('th[data-sort]').forEach((th) => { th.onclick = () => { const k0 = th.dataset.sort; const k = k0 === 'peak_err' ? 'peak_err_abs' : k0; HV.sort = { key: k, dir: HV.sort.key === k ? -HV.sort.dir : -1 }; dash.draw('tbody'); }; });
+    const rows = m.data.filter((r) => r.event === HV.event && r.agency !== 'SJRWMD');
+    const k = HV.sort.key, dir = HV.sort.dir;
+    rows.sort((a, b) => { const okd = (a.status === 'ok') - (b.status === 'ok'); if (okd) return -okd; const va = a[k], vb = b[k]; if (va == null && vb == null) return 0; if (va == null) return 1; if (vb == null) return -1; return typeof va === 'string' ? dir * va.localeCompare(vb) : dir * (va - vb); });
+    rows.forEach((r) => { const tr = document.createElement('tr'); tr.dataset.key = encodeURIComponent(r.event) + ',' + encodeURIComponent(r.gauge); if (r.gauge === HV.gauge) tr.className = 'hv-sel';
+      td(tr, r.gauge, true); td(tr, r.name || '', true); td(tr, pill(r.status)); td(tr, r.n_h == null ? '—' : String(r.n_h));
+      td(tr, num(r.obs_peak)); td(tr, num(r.mod_peak)); td(tr, signed(r.peak_err)); td(tr, signed(r.peak_lag_h, 0)); td(tr, signed(r.bias)); td(tr, num(r.rmse)); td(tr, num(r.nse)); td(tr, num(r.r)); td(tr, r.datum && r.datum !== 'NAVD88' ? signed(r.offset_ft) : '');
+      if (r.status === 'ok') { tr.classList.add('hv-click'); tr.onclick = () => { HV.gauge = r.gauge; window.hvRedraw(); }; }
+      tb.appendChild(tr); });
+  });
+  const sumTable = (name, src, first) => dash.draw(name, (tb) => {
+    const d = S(src); tb.replaceChildren(); if (d.status !== 'ok') return;
+    d.data.forEach((r) => { const tr = document.createElement('tr'); tr.dataset.key = encodeURIComponent(r[first]);
+      td(tr, r[first], true); td(tr, first === 'event' ? r.kind : (r.name || ''), true); td(tr, String(r.n)); td(tr, signed(r.peak_err)); td(tr, signed(r.peak_lag_h, 0)); td(tr, signed(r.bias)); td(tr, num(r.rmse)); td(tr, num(r.nse)); td(tr, num(r.r));
+      if (first === 'event') { tr.classList.add('hv-click'); tr.onclick = () => { HV.event = r.event; HV.gauge = null; window.hvRedraw(); }; }
+      tb.appendChild(tr); });
+  });
+  sumTable('tbody-event', 'by_event', 'event'); sumTable('tbody-gauge', 'by_gauge', 'gauge');
+
+  const AG = ['NOAA', 'USGS'];
+  dash.draw('leg-agency', (el) => { el.replaceChildren(...AG.map((a, i) => { const s = document.createElement('span'); const i2 = document.createElement('i'); i2.style.background = dash.colors[i]; i2.style.height = '10px'; i2.style.width = '10px'; i2.style.borderRadius = '50%'; s.append(i2, a); return s; })); });
+
+  dash.draw('scatter', {
+    mount: (el) => { el.replaceChildren(); return { svg: d3.select(el).append('svg').attr('role', 'img'), tip: d3.select(el).append('div').attr('class', 'hv-tip').style('display', 'none') }; },
+    update: (el, { svg, tip }) => {
+      const m = S('metrics'); svg.selectAll('*').remove(); if (m.status === 'loading') return; el.classList.remove('dash-skeleton'); if (m.status !== 'ok') return; pick(m);
+      const rows = m.data.filter((r) => r.status === 'ok' && r.obs_peak != null && r.mod_peak != null);
+      const W = el.clientWidth || 400, H = Math.min(W, 380), M = { t: 10, r: 14, b: 36, l: 44 };
+      svg.attr('viewBox', `0 0 ${W} ${H}`).attr('aria-label', 'Modeled against observed peak water level for every gauge and event');
+      if (!rows.length) return;
+      const ext = d3.extent(rows.flatMap((r) => [r.obs_peak, r.mod_peak])); const lo = Math.floor(ext[0] - 0.3), hi = Math.ceil(ext[1] + 0.3);
+      const x = d3.scaleLinear().domain([lo, hi]).range([M.l, W - M.r]), y = d3.scaleLinear().domain([lo, hi]).range([H - M.b, M.t]);
+      svg.append('g').attr('class', 'hv-grid').attr('transform', `translate(${M.l},0)`).call(d3.axisLeft(y).ticks(6).tickSize(-(W - M.l - M.r)).tickFormat(''));
+      svg.append('g').attr('transform', `translate(0,${H - M.b})`).call(d3.axisBottom(x).ticks(6)); svg.append('g').attr('transform', `translate(${M.l},0)`).call(d3.axisLeft(y).ticks(6));
+      svg.append('text').attr('x', (M.l + W - M.r) / 2).attr('y', H - 4).attr('text-anchor', 'middle').attr('fill', 'var(--cds-text-secondary)').style('font-size', 'var(--cds-font-size-caption)').text('Observed peak, ft NAVD88');
+      svg.append('text').attr('transform', 'rotate(-90)').attr('x', -(M.t + H - M.b) / 2).attr('y', 12).attr('text-anchor', 'middle').attr('fill', 'var(--cds-text-secondary)').style('font-size', 'var(--cds-font-size-caption)').text('Model peak, ft NAVD88');
+      svg.append('line').attr('x1', x(lo)).attr('y1', y(lo)).attr('x2', x(hi)).attr('y2', y(hi)).attr('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '4 3');
+      svg.append('g').selectAll('circle').data(rows).join('circle').attr('cx', (d) => x(d.obs_peak)).attr('cy', (d) => y(d.mod_peak)).attr('r', 4.5).attr('fill-opacity', 0.75)
+        .style('fill', (d) => dash.colors[Math.max(0, AG.indexOf(d.agency))]).style('stroke', (d) => d.event === HV.event && d.gauge === HV.gauge ? 'var(--color-fg)' : 'none').attr('stroke-width', 1.5)
+        .on('pointerenter', (ev, d) => { tip.style('display', null).selectAll('*').remove(); tip.append('div').text(`${d.gauge} · ${d.event}`); tip.append('div').text(`Observed ${num(d.obs_peak)}, model ${num(d.mod_peak)} ft (${signed(d.peak_err)})`);
+          const rect = el.getBoundingClientRect(); tip.style('left', Math.min(ev.clientX - rect.left + 10, rect.width - 190) + 'px').style('top', (ev.clientY - rect.top - 34) + 'px'); })
+        .on('pointerleave', () => tip.style('display', 'none'))
+        .on('click', (ev, d) => { HV.event = d.event; HV.gauge = d.gauge; window.hvRedraw(); });
+    },
+    unmount: (el) => el.replaceChildren()
+  });
+
+  dash.draw('map', {
+    mount: (el) => { el.replaceChildren(); return { svg: d3.select(el).append('svg').attr('role', 'img'), tip: d3.select(el).append('div').attr('class', 'hv-tip').style('display', 'none') }; },
+    update: (el, { svg, tip }) => {
+      const g = S('by_gauge'), G = S('gauges'); svg.selectAll('*').remove(); if (g.status === 'loading' || G.status === 'loading') return; el.classList.remove('dash-skeleton'); if (g.status !== 'ok' || G.status !== 'ok') return;
+      const all = G.data.filter((r) => r.agency !== 'SJRWMD'); const byG = Object.fromEntries(g.data.map((r) => [r.gauge, r]));
+      const W = el.clientWidth || 400, H = Math.min(Math.round(W * 1.05), 420), M = 18;
+      svg.attr('viewBox', `0 0 ${W} ${H}`).attr('aria-label', 'Gauge locations colored by median peak error');
+      if (!all.length) return;
+      const lonE = d3.extent(all, (d) => +d.lon), latE = d3.extent(all, (d) => +d.lat); const k = Math.cos(((latE[0] + latE[1]) / 2) * Math.PI / 180);
+      const sx = (W - 2 * M) / ((lonE[1] - lonE[0]) * k || 1), sy = (H - 2 * M) / ((latE[1] - latE[0]) || 1), s = Math.min(sx, sy);
+      const x = (lon) => M + (lon - lonE[0]) * k * s + ((W - 2 * M) - (lonE[1] - lonE[0]) * k * s) / 2, y = (lat) => H - M - (lat - latE[0]) * s - ((H - 2 * M) - (latE[1] - latE[0]) * s) / 2;
+      const col = d3.scaleDiverging([-1.5, 0, 1.5], d3.interpolateRdBu).clamp(true);
+      svg.append('g').selectAll('circle').data(all).join('circle').attr('cx', (d) => x(+d.lon)).attr('cy', (d) => y(+d.lat)).attr('r', (d) => byG[d.gauge] ? 7 : 3.5)
+        .attr('fill', (d) => byG[d.gauge] ? col(-byG[d.gauge].peak_err) : 'var(--cds-chart-muted)').attr('fill-opacity', (d) => byG[d.gauge] ? 0.9 : 0.5).attr('stroke', 'var(--color-fg-muted)').attr('stroke-width', 0.6)
+        .on('pointerenter', (ev, d) => { const r = byG[d.gauge]; tip.style('display', null).selectAll('*').remove(); tip.append('div').text(`${d.gauge}${d.name ? ' · ' + d.name : ''}`); tip.append('div').text(r ? `median peak error ${signed(r.peak_err)} ft over ${r.n} events` : 'no paired record');
+          const rect = el.getBoundingClientRect(); tip.style('left', Math.min(ev.clientX - rect.left + 10, rect.width - 200) + 'px').style('top', (ev.clientY - rect.top - 34) + 'px'); })
+        .on('pointerleave', () => tip.style('display', 'none'));
+      const lg = svg.append('g').attr('transform', `translate(${W - 120},${H - 26})`);
+      [-1.5, -0.75, 0, 0.75, 1.5].forEach((v, i) => lg.append('rect').attr('x', i * 20).attr('y', 0).attr('width', 20).attr('height', 8).attr('fill', col(-v)));
+      lg.append('text').attr('x', 0).attr('y', 20).attr('fill', 'var(--cds-text-secondary)').style('font-size', '10px').text('-1.5'); lg.append('text').attr('x', 100).attr('y', 20).attr('text-anchor', 'end').attr('fill', 'var(--cds-text-secondary)').style('font-size', '10px').text('+1.5 ft');
+    },
+    unmount: (el) => el.replaceChildren()
+  });
+</script>
